@@ -1,0 +1,968 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>FILE SERVER</title>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Share+Tech+Mono&family=Rajdhani:wght@400;600;700&display=swap');
+
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+
+        :root {
+            --cyan:    #00e5ff;
+            --green:   #00ff9d;
+            --yellow:  #ffd600;
+            --red:     #ff3d3d;
+            --bg:      #0a0f0a;
+            --panel:   #0f1a14;
+            --panel2:  #141f18;
+            --border:  #1a3020;
+            --border2: #1e3828;
+            --text:    #c8e6c9;
+            --muted:   #4a6650;
+            --mono:    'Share Tech Mono', monospace;
+            --head:    'Rajdhani', sans-serif;
+        }
+
+        body {
+            font-family: var(--mono);
+            background: var(--bg);
+            color: var(--text);
+            min-height: 100vh;
+        }
+
+        .topbar {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            padding: 12px 28px;
+            border-bottom: 1px solid var(--border);
+            background: #0b130c;
+        }
+
+        .topbar-title {
+            font-family: var(--head);
+            font-size: 22px;
+            font-weight: 700;
+            color: var(--cyan);
+            letter-spacing: 0.12em;
+            text-transform: uppercase;
+        }
+        .topbar-title span { color: var(--green); }
+
+        .topbar-sub {
+            font-size: 10px;
+            color: var(--muted);
+            letter-spacing: 0.18em;
+            text-transform: uppercase;
+            margin-top: 2px;
+        }
+
+        .clock {
+            font-family: var(--head);
+            font-size: 28px;
+            font-weight: 700;
+            color: var(--cyan);
+            letter-spacing: 0.06em;
+            text-align: right;
+        }
+
+        .date {
+            font-size: 10px;
+            color: var(--muted);
+            letter-spacing: 0.14em;
+            text-transform: uppercase;
+            margin-top: 2px;
+            text-align: right;
+        }
+
+        .content {
+            padding: 20px 28px;
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 20px;
+        }
+
+        @media (max-width: 768px) {
+            .content { grid-template-columns: 1fr; padding: 14px; }
+        }
+
+        .panel {
+            background: var(--panel);
+            border: 1px solid var(--border2);
+            border-radius: 2px;
+            overflow: hidden;
+        }
+
+        .panel-header {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            padding: 10px 16px;
+            border-bottom: 1px solid var(--border);
+            background: #0c1610;
+        }
+
+        .panel-title {
+            font-family: var(--head);
+            font-size: 13px;
+            font-weight: 700;
+            color: var(--text);
+            letter-spacing: 0.16em;
+            text-transform: uppercase;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .panel-title::before {
+            content: '';
+            display: inline-block;
+            width: 8px; height: 8px;
+            border-radius: 50%;
+            background: var(--cyan);
+            box-shadow: 0 0 6px var(--cyan);
+        }
+
+        .panel-body { padding: 16px; }
+
+        .upload-zone {
+            border: 1px dashed var(--muted);
+            border-radius: 2px;
+            padding: 28px 16px;
+            text-align: center;
+            cursor: pointer;
+            transition: all 0.2s;
+            background: rgba(0,229,255,0.02);
+        }
+        .upload-zone:hover { border-color: var(--cyan); background: rgba(0,229,255,0.05); }
+        .upload-zone.drag-over { border-color: var(--green); background: rgba(0,255,157,0.06); }
+
+        .upload-icon { font-size: 28px; margin-bottom: 8px; }
+
+        .upload-text-main {
+            font-family: var(--head);
+            font-size: 13px;
+            font-weight: 600;
+            color: var(--cyan);
+            letter-spacing: 0.08em;
+            text-transform: uppercase;
+            margin-bottom: 4px;
+        }
+
+        .upload-text-sub { font-size: 11px; color: var(--muted); }
+
+        #fileInput { display: none; }
+
+        .paste-zone {
+            margin-top: 10px;
+            border: 1px dashed var(--border2);
+            border-radius: 2px;
+            padding: 8px 12px;
+            font-size: 11px;
+            color: var(--muted);
+            text-align: center;
+            letter-spacing: 0.06em;
+        }
+
+        #uploadProgress { display: none; margin-top: 14px; }
+
+        .progress-label {
+            font-size: 10px;
+            color: var(--muted);
+            letter-spacing: 0.12em;
+            text-transform: uppercase;
+            margin-bottom: 6px;
+            display: flex;
+            justify-content: space-between;
+        }
+        .progress-label span:last-child { color: var(--cyan); }
+
+        .progress-bar-wrap {
+            height: 3px;
+            background: var(--border2);
+            border-radius: 1px;
+            overflow: hidden;
+            margin-bottom: 8px;
+        }
+
+        .progress-bar-fill {
+            height: 100%;
+            background: linear-gradient(90deg, var(--cyan), var(--green));
+            width: 0%;
+            transition: width 0.3s;
+        }
+
+        .progress-meta { font-size: 11px; color: var(--muted); display: flex; gap: 14px; }
+
+        .file-list {
+            display: flex;
+            flex-direction: column;
+            gap: 6px;
+            max-height: 460px;
+            overflow-y: auto;
+            scrollbar-width: thin;
+            scrollbar-color: var(--border2) transparent;
+        }
+
+        .file-item {
+            background: var(--panel2);
+            border: 1px solid var(--border);
+            border-radius: 2px;
+            overflow: hidden;
+            transition: border-color 0.15s;
+            animation: fadeIn 0.25s ease-out;
+        }
+        .file-item:hover { border-color: var(--cyan); }
+
+        .file-row-main {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            padding: 9px 12px;
+        }
+
+        .file-info { flex: 1; min-width: 0; }
+
+        .file-name {
+            font-size: 12px;
+            color: var(--text);
+            word-break: break-word;
+            margin-bottom: 3px;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            flex-wrap: wrap;
+        }
+
+        .file-meta { font-size: 10px; color: var(--muted); letter-spacing: 0.04em; }
+
+        .type-badge {
+            font-size: 9px;
+            padding: 1px 7px;
+            border-radius: 1px;
+            letter-spacing: 0.12em;
+            text-transform: uppercase;
+            font-family: var(--head);
+            font-weight: 700;
+        }
+        .badge-image    { background: rgba(255,214,0,0.12);  color: var(--yellow); border: 1px solid rgba(255,214,0,0.25); }
+        .badge-document { background: rgba(0,229,255,0.10);  color: var(--cyan);   border: 1px solid rgba(0,229,255,0.25); }
+        .badge-audio    { background: rgba(0,255,157,0.10);  color: var(--green);  border: 1px solid rgba(0,255,157,0.25); }
+        .badge-other    { background: rgba(74,102,80,0.15);  color: var(--muted);  border: 1px solid var(--border2); }
+
+        .file-actions { display: flex; gap: 5px; flex-shrink: 0; }
+
+        button {
+            font-family: var(--mono);
+            font-size: 11px;
+            cursor: pointer;
+            border-radius: 2px;
+            padding: 4px 10px;
+            transition: all 0.15s;
+            white-space: nowrap;
+            letter-spacing: 0.04em;
+        }
+
+        .btn-default {
+            background: rgba(0,229,255,0.12);
+            color: var(--cyan);
+            border: 1px solid rgba(0,229,255,0.5);
+            font-weight: 600;
+        }
+        .btn-default:hover { background: rgba(0,229,255,0.22); border-color: var(--cyan); }
+
+        .btn-danger  {
+            background: rgba(255,61,61,0.15);
+            color: var(--red);
+            border: 1px solid rgba(255,61,61,0.5);
+            font-weight: 600;
+        }
+        .btn-danger:hover  { background: rgba(255,61,61,0.28); border-color: var(--red); }
+
+        .btn-convert {
+            background: rgba(0,255,157,0.12);
+            color: var(--green);
+            border: 1px solid rgba(0,255,157,0.45);
+            font-weight: 600;
+        }
+        .btn-convert:hover  { background: rgba(0,255,157,0.22); border-color: var(--green); }
+        .btn-convert.active {
+            background: rgba(0,255,157,0.2);
+            border-color: var(--green);
+            box-shadow: 0 0 6px rgba(0,255,157,0.3);
+        }
+
+        .btn-go {
+            background: rgba(0,229,255,0.18);
+            color: var(--cyan);
+            border: 1px solid rgba(0,229,255,0.6);
+            font-family: var(--head);
+            font-weight: 700;
+            letter-spacing: 0.1em;
+            text-transform: uppercase;
+            padding: 4px 14px;
+            box-shadow: 0 0 8px rgba(0,229,255,0.2);
+        }
+        .btn-go:hover { background: rgba(0,229,255,0.3); box-shadow: 0 0 12px rgba(0,229,255,0.35); }
+
+        .convert-panel {
+            display: none;
+            padding: 10px 12px;
+            border-top: 1px solid var(--border);
+            background: rgba(0,229,255,0.02);
+        }
+        .convert-panel.open { display: block; }
+
+        .convert-inner { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+
+        .convert-label-txt {
+            font-size: 10px;
+            color: var(--muted);
+            letter-spacing: 0.12em;
+            text-transform: uppercase;
+        }
+
+        .convert-select {
+            font-family: var(--mono);
+            font-size: 12px;
+            background: var(--panel);
+            color: var(--cyan);
+            border: 1px solid rgba(0,229,255,0.25);
+            border-radius: 2px;
+            padding: 3px 10px;
+            cursor: pointer;
+        }
+
+        .conv-prog-wrap {
+            height: 2px;
+            background: var(--border2);
+            overflow: hidden;
+            margin-top: 8px;
+            display: none;
+        }
+        .conv-prog-wrap.running { display: block; }
+        .conv-prog-fill {
+            height: 100%;
+            background: linear-gradient(90deg, var(--cyan), var(--green));
+            width: 0%;
+            transition: width 0.4s ease;
+        }
+
+        .conv-status { font-size: 11px; margin-top: 6px; display: none; }
+        .conv-status.running { display: block; color: var(--cyan); }
+        .conv-status.done    { display: block; color: var(--green); }
+        .conv-status.error   { display: block; color: var(--red); }
+
+        .timer-bar { height: 2px; background: var(--border); margin-top: 4px; }
+        .timer-bar-fill { height: 100%; background: linear-gradient(90deg, var(--green), var(--red)); transition: width 1s linear; }
+
+        .file-checkbox { width: 14px; height: 14px; accent-color: var(--cyan); cursor: pointer; flex-shrink: 0; }
+
+        .bulk-actions { display: none; gap: 8px; margin-bottom: 10px; align-items: center; }
+        .bulk-actions.visible { display: flex; }
+        .bulk-count { font-size: 11px; color: var(--muted); flex: 1; letter-spacing: 0.06em; }
+
+        #uploadMessage { margin-bottom: 10px; min-height: 0; }
+
+        .message {
+            padding: 8px 12px;
+            border-radius: 2px;
+            font-size: 12px;
+            letter-spacing: 0.04em;
+        }
+        .message.success { background: rgba(0,255,157,0.07); border: 1px solid rgba(0,255,157,0.25); color: var(--green); }
+        .message.error   { background: rgba(255,61,61,0.07);  border: 1px solid rgba(255,61,61,0.25);  color: var(--red); }
+
+        .empty-state { text-align: center; padding: 32px 16px; color: var(--muted); }
+        .empty-icon  { font-size: 32px; margin-bottom: 10px; opacity: 0.35; }
+        .empty-text  { font-size: 11px; letter-spacing: 0.12em; text-transform: uppercase; }
+
+        .stats-bar {
+            display: flex;
+            justify-content: space-between;
+            padding: 7px 16px;
+            border-top: 1px solid var(--border);
+            background: #0c1610;
+            font-size: 10px;
+            color: var(--muted);
+            letter-spacing: 0.1em;
+            text-transform: uppercase;
+        }
+        .stats-bar b { color: var(--cyan); font-weight: normal; }
+
+        .folder-item {
+            background: var(--panel2);
+            border: 1px solid rgba(0,229,255,0.2);
+            border-radius: 2px;
+            overflow: hidden;
+            transition: border-color 0.15s;
+            animation: fadeIn 0.25s ease-out;
+        }
+        .folder-item:hover { border-color: var(--cyan); }
+
+        .folder-row-main {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            padding: 9px 12px;
+            cursor: pointer;
+            user-select: none;
+        }
+        .folder-row-main:hover { background: rgba(0,229,255,0.03); }
+
+        .folder-icon {
+            font-size: 16px;
+            flex-shrink: 0;
+        }
+
+        .folder-toggle {
+            font-size: 10px;
+            color: var(--muted);
+            transition: transform 0.2s;
+            flex-shrink: 0;
+        }
+        .folder-toggle.open { transform: rotate(90deg); }
+
+        .folder-children {
+            display: none;
+            border-top: 1px solid var(--border);
+            background: rgba(0,0,0,0.2);
+        }
+        .folder-children.open { display: block; }
+
+        .folder-file-item {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            padding: 7px 12px 7px 30px;
+            border-bottom: 1px solid var(--border);
+            font-size: 11px;
+        }
+        .folder-file-item:last-child { border-bottom: none; }
+        .folder-file-item:hover { background: rgba(0,229,255,0.03); }
+
+        .folder-file-name {
+            flex: 1;
+            min-width: 0;
+            color: var(--text);
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+        }
+        .folder-file-path {
+            font-size: 9px;
+            color: var(--muted);
+            display: block;
+            margin-top: 1px;
+        }
+
+        .badge-folder { background: rgba(0,229,255,0.08); color: var(--cyan); border: 1px solid rgba(0,229,255,0.2); }
+
+        .folder-loading { padding: 12px; text-align: center; font-size: 11px; color: var(--muted); }
+
+
+            display: inline-block;
+            width: 11px; height: 11px;
+            border: 1px solid rgba(0,229,255,0.25);
+            border-top-color: var(--cyan);
+            border-radius: 50%;
+            animation: spin 0.7s linear infinite;
+            vertical-align: middle;
+            margin-right: 5px;
+        }
+
+        @keyframes fadeIn { from { opacity:0; } to { opacity:1; } }
+        @keyframes spin   { to { transform:rotate(360deg); } }
+    </style>
+</head>
+<body>
+
+<div class="topbar">
+    <div>
+        <div class="topbar-title"><span>.</span>FILE SERVER</div>
+        <div class="topbar-sub">Zichron Yaakov // Local Network Storage</div>
+    </div>
+    <div>
+        <div class="clock" id="clock">--:--:--</div>
+        <div class="date" id="dateStr"></div>
+    </div>
+</div>
+
+<div class="content">
+
+    <div class="panel">
+        <div class="panel-header">
+            <div class="panel-title">Upload</div>
+        </div>
+        <div class="panel-body">
+            <div id="uploadMessage"></div>
+
+            <div class="upload-zone" id="uploadZone">
+                <div class="upload-icon">📤</div>
+                <div class="upload-text-main">Dateien oder Ordner hier ablegen</div>
+                <div class="upload-text-sub">oder wählen:</div>
+                <div style="display:flex;gap:8px;justify-content:center;margin-top:10px;">
+                    <button class="btn-default" onclick="event.stopPropagation();fileInput.click()">📄 Dateien</button>
+                    <button class="btn-default" onclick="event.stopPropagation();folderInput.click()">📁 Ordner</button>
+                </div>
+            </div>
+            <input type="file" id="fileInput" multiple>
+            <input type="file" id="folderInput" webkitdirectory multiple style="display:none">
+
+            <div class="paste-zone">[ STRG+V ] — Datei aus Zwischenablage einfügen</div>
+
+            <div id="uploadProgress">
+                <div class="progress-label">
+                    <span>UPLOAD</span>
+                    <span id="progressText">0%</span>
+                </div>
+                <div class="progress-bar-wrap">
+                    <div class="progress-bar-fill" id="progressFill"></div>
+                </div>
+                <div class="progress-meta">
+                    <span id="uploadSpeed">-- MB/s</span>
+                    <span id="uploadTime">--:--</span>
+                    <span id="uploadSize">0 / 0 MB</span>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="panel">
+        <div class="panel-header">
+            <div class="panel-title">Dateien</div>
+        </div>
+        <div class="panel-body">
+            <div id="bulkActions" class="bulk-actions">
+                <span class="bulk-count" id="bulkCount">0 ausgewählt</span>
+                <button class="btn-danger"  onclick="deleteSelected()">✕ Löschen</button>
+                <button class="btn-default" onclick="deselectAll()">Abbrechen</button>
+            </div>
+
+            <div id="fileListContainer" class="file-list">
+                <div class="empty-state">
+                    <div class="empty-icon">📭</div>
+                    <div class="empty-text">Keine Dateien vorhanden</div>
+                </div>
+            </div>
+        </div>
+
+        <div class="stats-bar" id="statsBar" style="display:none;">
+            <div>Dateien: <b id="totalFiles">0</b></div>
+            <div>Speicher: <b id="totalSize">0 B</b></div>
+        </div>
+    </div>
+
+</div>
+
+<script>
+    // Clock
+    function updateClock() {
+        const now = new Date(), p = n => String(n).padStart(2,'0');
+        document.getElementById('clock').textContent = p(now.getHours())+':'+p(now.getMinutes())+':'+p(now.getSeconds());
+        const days=['SONNTAG','MONTAG','DIENSTAG','MITTWOCH','DONNERSTAG','FREITAG','SAMSTAG'];
+        const months=['JAN','FEB','MRZ','APR','MAI','JUN','JUL','AUG','SEP','OKT','NOV','DEZ'];
+        document.getElementById('dateStr').textContent =
+            days[now.getDay()]+', '+p(now.getDate())+'. '+months[now.getMonth()]+' '+now.getFullYear();
+    }
+    updateClock(); setInterval(updateClock, 1000);
+
+    const uploadZone  = document.getElementById('uploadZone');
+    const fileInput   = document.getElementById('fileInput');
+    const folderInput = document.getElementById('folderInput');
+    let isUploading   = false;
+
+    uploadZone.addEventListener('click', () => fileInput.click());
+    uploadZone.addEventListener('dragover', e => { e.preventDefault(); uploadZone.classList.add('drag-over'); });
+    uploadZone.addEventListener('dragleave', () => uploadZone.classList.remove('drag-over'));
+    uploadZone.addEventListener('drop', async e => {
+        e.preventDefault(); uploadZone.classList.remove('drag-over');
+        const items = [...(e.dataTransfer.items || [])];
+        const allFiles = [];
+        // WebKit DataTransferItem API – unterstützt Ordner per Drag & Drop
+        if (items.length && items[0].webkitGetAsEntry) {
+            for (const item of items) {
+                const entry = item.webkitGetAsEntry();
+                if (entry) await collectEntries(entry, '', allFiles);
+            }
+            if (allFiles.length) {
+                for (const {file, path} of allFiles) await uploadSingleFile(file, path);
+                loadFiles();
+            }
+        } else if (e.dataTransfer.files.length) {
+            for (const f of e.dataTransfer.files) await uploadSingleFile(f, f.name);
+            loadFiles();
+        }
+    });
+
+    async function collectEntries(entry, basePath, result) {
+        if (entry.isFile) {
+            const file = await new Promise(res => entry.file(res));
+            const path = basePath ? basePath + '/' + entry.name : entry.name;
+            result.push({file, path});
+        } else if (entry.isDirectory) {
+            const reader = entry.createReader();
+            const readAll = () => new Promise((res, rej) => {
+                const all = [];
+                const read = () => reader.readEntries(entries => {
+                    if (!entries.length) return res(all);
+                    all.push(...entries); read();
+                }, rej);
+                read();
+            });
+            const entries = await readAll();
+            const dirPath = basePath ? basePath + '/' + entry.name : entry.name;
+            for (const child of entries) await collectEntries(child, dirPath, result);
+        }
+    }
+
+    fileInput.addEventListener('change', () => uploadFromInput(fileInput, false));
+    folderInput.addEventListener('change', () => uploadFromInput(folderInput, true));
+
+    async function uploadFromInput(input, isFolder) {
+        const files = [...input.files]; if (!files.length) return;
+        for (const f of files) {
+            const rel = isFolder && f.webkitRelativePath ? f.webkitRelativePath : f.name;
+            await uploadSingleFile(f, rel);
+        }
+        input.value = ''; loadFiles();
+    }
+
+    async function uploadSingleFile(file, relativePath) {
+        const fd = new FormData();
+        fd.append('file', file);
+        if (relativePath && relativePath !== file.name) {
+            fd.append('relativePath', relativePath);
+        }
+        const prog = document.getElementById('uploadProgress');
+        const fill = document.getElementById('progressFill');
+        const pTxt = document.getElementById('progressText');
+        prog.style.display = 'block'; isUploading = true;
+        const start = Date.now();
+
+        return new Promise(resolve => {
+            const xhr = new XMLHttpRequest();
+            xhr.upload.addEventListener('progress', e => {
+                if (!e.lengthComputable) return;
+                const pct = (e.loaded/e.total)*100;
+                pTxt.textContent = Math.round(pct)+'%';
+                fill.style.width = pct+'%';
+                const sec = (Date.now()-start)/1000, spd = e.loaded/sec;
+                document.getElementById('uploadSpeed').textContent = (spd/1024/1024).toFixed(1)+' MB/s';
+                const rem = (e.total-e.loaded)/spd, m=Math.floor(rem/60), s=Math.floor(rem%60);
+                document.getElementById('uploadTime').textContent = (m>0?m+'m ':'')+s+'s';
+                document.getElementById('uploadSize').textContent =
+                    (e.loaded/1024/1024).toFixed(1)+' / '+(e.total/1024/1024).toFixed(1)+' MB';
+            });
+            const done = () => {
+                isUploading=false; prog.style.display='none';
+                pTxt.textContent='0%'; fill.style.width='0%'; resolve();
+            };
+            xhr.addEventListener('load', () => {
+                if (xhr.status===201) showMessage('✓ "'+file.name+'" hochgeladen','success');
+                else { try{showMessage('✗ '+JSON.parse(xhr.responseText).error,'error');}catch{showMessage('✗ Upload fehlgeschlagen','error');} }
+                done(); loadFiles();
+            });
+            xhr.addEventListener('error', () => { showMessage('✗ Verbindungsfehler','error'); done(); });
+            xhr.open('POST','/api/upload'); xhr.send(fd);
+        });
+    }
+
+    function badgeClass(t) { return {image:'badge-image',document:'badge-document',audio:'badge-audio'}[t]||'badge-other'; }
+    function badgeLabel(t) { return {image:'IMG',document:'DOC',audio:'AUD'}[t]||'FIL'; }
+
+    function buildFolderHTML(f) {
+        const sN  = escapeHtml(f.name);
+        const sJ  = escapeJs(f.name);
+        const key = 'folder_' + f.name.replace(/[^a-zA-Z0-9]/g,'');
+        return `<div class="folder-item" id="item-${key}">
+            <div class="folder-row-main" onclick="toggleFolder('${sJ}')">
+                <span class="folder-toggle" id="toggle-${key}">▶</span>
+                <span class="folder-icon">📁</span>
+                <div class="file-info">
+                    <div class="file-name">${sN} <span class="type-badge badge-folder">DIR</span></div>
+                    <div class="file-meta">${f.size_readable} // ${f.file_count} Datei(en) // ${f.time}${f.expires_in?' // ⏱ '+f.expires_in:''}</div>
+                    ${f.expires_pct!==undefined?`<div class="timer-bar"><div class="timer-bar-fill" style="width:${f.expires_pct}%"></div></div>`:''}
+                </div>
+                <div class="file-actions" onclick="event.stopPropagation()">
+                    <button class="btn-default" onclick="downloadFolder('${sJ}')">⬇ ZIP</button>
+                    <button class="btn-danger"  onclick="deleteFolderConfirm('${sJ}')">✕</button>
+                </div>
+            </div>
+            <div class="folder-children" id="children-${key}">
+                <div class="folder-loading">Lade...</div>
+            </div>
+        </div>`;
+    }
+
+    function buildItemHTML(f) {
+        const sN  = escapeHtml(f.name);
+        const sJ  = escapeJs(f.name);
+        const key = f.name.replace(/[^a-zA-Z0-9]/g,'');
+        const opts = (f.convert_targets||[]).map(t=>`<option value="${t}">.${t.toUpperCase()}</option>`).join('');
+        const cb  = f.convertible
+            ? `<button class="btn-convert" onclick="toggleConvert('${sJ}')">⚙ CONV</button>` : '';
+
+        return `<div class="file-item" id="item-${key}">
+            <div class="file-row-main">
+                <input type="checkbox" class="file-checkbox" onchange="updateBulkActions()" data-name="${sN}">
+                <div class="file-info">
+                    <div class="file-name">${sN} <span class="type-badge ${badgeClass(f.file_type)}">${badgeLabel(f.file_type)}</span></div>
+                    <div class="file-meta">${f.size_readable} // ${f.time}${f.expires_in?' // ⏱ '+f.expires_in:''}</div>
+                    ${f.expires_pct!==undefined?`<div class="timer-bar"><div class="timer-bar-fill" style="width:${f.expires_pct}%"></div></div>`:''}
+                </div>
+                <div class="file-actions">
+                    ${cb}
+                    <button class="btn-default" onclick="downloadFile('${sJ}')">⬇ DL</button>
+                    <button class="btn-danger"  onclick="deleteFile('${sJ}')">✕</button>
+                </div>
+            </div>
+            ${f.convertible?`<div class="convert-panel" id="cp-${key}">
+                <div class="convert-inner">
+                    <span class="convert-label-txt">Ziel:</span>
+                    <select class="convert-select" id="sel-${key}">${opts}</select>
+                    <button class="btn-go" onclick="doConvert('${sJ}')">CONVERT →</button>
+                </div>
+                <div class="conv-prog-wrap" id="cpw-${key}"><div class="conv-prog-fill" id="cpf-${key}"></div></div>
+                <div class="conv-status" id="cst-${key}"></div>
+            </div>`:''}
+        </div>`;
+    }
+
+    const openFolders = new Set();
+
+    async function toggleFolder(folderName) {
+        const key = 'folder_' + folderName.replace(/[^a-zA-Z0-9]/g,'');
+        const children = document.getElementById('children-' + key);
+        const toggle   = document.getElementById('toggle-' + key);
+        if (!children) return;
+
+        const isOpen = children.classList.toggle('open');
+        toggle.classList.toggle('open', isOpen);
+
+        if (isOpen) {
+            openFolders.add(folderName);
+            await loadFolderChildren(folderName, children);
+        } else {
+            openFolders.delete(folderName);
+        }
+    }
+
+    async function loadFolderChildren(folderName, container) {
+        try {
+            const r = await fetch(`/api/folder/${encodeURIComponent(folderName)}`);
+            const d = await r.json();
+            if (!r.ok) { container.innerHTML=`<div class="folder-loading">✗ ${escapeHtml(d.error)}</div>`; return; }
+
+            if (!d.files.length) {
+                container.innerHTML='<div class="folder-loading">Ordner ist leer</div>'; return;
+            }
+
+            container.innerHTML = d.files.map(file => {
+                const sN  = escapeHtml(file.name);
+                const sP  = escapeJs(file.full_path);
+                const sRel = file.relative_path !== file.name ? `<span class="folder-file-path">${escapeHtml(file.relative_path)}</span>` : '';
+                const badge = `<span class="type-badge ${badgeClass(file.file_type)}" style="font-size:8px;padding:1px 5px;">${badgeLabel(file.file_type)}</span>`;
+                return `<div class="folder-file-item">
+                    <div class="folder-file-name">${sN} ${badge}${sRel}</div>
+                    <div style="font-size:10px;color:var(--muted);flex-shrink:0;">${file.size_readable}</div>
+                    <div class="file-actions" style="flex-shrink:0;">
+                        <button class="btn-default" style="font-size:10px;padding:3px 8px;" onclick="downloadFile('${sP}')">⬇ DL</button>
+                    </div>
+                </div>`;
+            }).join('');
+        } catch(e) {
+            container.innerHTML=`<div class="folder-loading">✗ Fehler: ${e.message}</div>`;
+        }
+    }
+
+    async function downloadFolder(folderName) {
+        const url = `/api/download-folder/${encodeURIComponent(folderName)}`;
+        const a = document.createElement('a');
+        a.href = url; a.download = folderName + '.zip';
+        document.body.appendChild(a); a.click(); document.body.removeChild(a);
+    }
+
+    async function deleteFolderConfirm(folderName) {
+        if (!confirm(`Ordner "${folderName}" und alle Inhalte löschen?`)) return;
+        const r = await fetch(`/api/delete-folder/${encodeURIComponent(folderName)}`, {method:'DELETE'});
+        const d = await r.json();
+        if (r.ok) { showMessage('✓ Ordner gelöscht','success'); loadFiles(); }
+        else showMessage('✗ '+d.error,'error');
+    }
+
+    async function loadFiles() {
+        try {
+            const entries = await (await fetch('/api/files')).json();
+            const cont    = document.getElementById('fileListContainer');
+
+            if (!entries.length) {
+                cont.innerHTML='<div class="empty-state"><div class="empty-icon">📭</div><div class="empty-text">Keine Dateien vorhanden</div></div>';
+                document.getElementById('statsBar').style.display='none'; return;
+            }
+
+            // Collect currently open convert panels so we can restore them
+            const openPanels = new Set();
+            document.querySelectorAll('.convert-panel.open').forEach(p => openPanels.add(p.id));
+
+            // Which keys are currently rendered
+            const renderedKeys = new Set(
+                [...document.querySelectorAll('.file-item,.folder-item')].map(el => el.id.replace('item-',''))
+            );
+            const freshKeys = new Set(entries.map(f =>
+                f.is_folder ? 'folder_'+f.name.replace(/[^a-zA-Z0-9]/g,'') : f.name.replace(/[^a-zA-Z0-9]/g,'')
+            ));
+
+            // Remove items that no longer exist
+            renderedKeys.forEach(key => {
+                if (!freshKeys.has(key)) document.getElementById('item-'+key)?.remove();
+            });
+
+            entries.forEach((f, idx) => {
+                const key = f.is_folder
+                    ? 'folder_' + f.name.replace(/[^a-zA-Z0-9]/g,'')
+                    : f.name.replace(/[^a-zA-Z0-9]/g,'');
+                const existing = document.getElementById('item-'+key);
+
+                if (!existing) {
+                    const html = f.is_folder ? buildFolderHTML(f) : buildItemHTML(f);
+                    const tmp  = document.createElement('div');
+                    tmp.innerHTML = html;
+                    const newEl = tmp.firstElementChild;
+                    const items = cont.querySelectorAll('.file-item,.folder-item');
+                    if (idx < items.length) cont.insertBefore(newEl, items[idx]);
+                    else cont.appendChild(newEl);
+
+                    // Restore open state for folders
+                    if (f.is_folder && openFolders.has(f.name)) {
+                        const children = document.getElementById('children-'+key);
+                        const toggle   = document.getElementById('toggle-'+key);
+                        if (children) { children.classList.add('open'); loadFolderChildren(f.name, children); }
+                        if (toggle)   toggle.classList.add('open');
+                    }
+                } else {
+                    // Non-destructive update: timer bar + meta
+                    const bar = existing.querySelector('.timer-bar-fill');
+                    if (bar && f.expires_pct !== undefined) bar.style.width = f.expires_pct + '%';
+                    const meta = existing.querySelector('.file-meta');
+                    if (meta) {
+                        if (f.is_folder) {
+                            meta.textContent = f.size_readable + ' // ' + f.file_count + ' Datei(en) // ' + f.time + (f.expires_in ? ' // ⏱ '+f.expires_in : '');
+                        } else {
+                            meta.textContent = f.size_readable + ' // ' + f.time + (f.expires_in ? ' // ⏱ '+f.expires_in : '');
+                        }
+                    }
+                }
+            });
+
+            // Restore open convert panels
+            openPanels.forEach(id => {
+                const p = document.getElementById(id);
+                if (p) p.classList.add('open');
+            });
+
+            // Remove empty state if present
+            const empty = cont.querySelector('.empty-state');
+            if (empty) empty.remove();
+
+            const st = await (await fetch('/api/stats')).json();
+            document.getElementById('totalFiles').textContent = st.total_files;
+            document.getElementById('totalSize').textContent  = st.total_size;
+            document.getElementById('statsBar').style.display = 'flex';
+        } catch(e) { console.error(e); }
+    }
+
+    function toggleConvert(fn) {
+        const key = fn.replace(/[^a-zA-Z0-9]/g,'');
+        const p = document.getElementById('cp-'+key);
+        const b = document.querySelector(`[onclick="toggleConvert('${escapeJs(fn)}')"]`);
+        if (!p) return;
+        const open = p.classList.toggle('open');
+        if (b) b.classList.toggle('active', open);
+    }
+
+    async function doConvert(fn) {
+        const key = fn.replace(/[^a-zA-Z0-9]/g,'');
+        const sel = document.getElementById('sel-'+key);
+        const st  = document.getElementById('cst-'+key);
+        const pw  = document.getElementById('cpw-'+key);
+        const pf  = document.getElementById('cpf-'+key);
+        if (!sel||!st) return;
+
+        st.className='conv-status running';
+        st.innerHTML='<span class="spinner"></span>Konvertierung läuft...';
+        pw.className='conv-prog-wrap running';
+
+        let pct=0;
+        const iv = setInterval(()=>{ pct=Math.min(pct+Math.random()*10,88); pf.style.width=pct+'%'; },350);
+
+        try {
+            const r = await fetch(`/api/convert/${encodeURIComponent(fn)}`,{
+                method:'POST',headers:{'Content-Type':'application/json'},
+                body:JSON.stringify({target:sel.value})
+            });
+            const d = await r.json();
+            clearInterval(iv);
+            if (r.ok) {
+                pf.style.width='100%';
+                st.className='conv-status done';
+                st.innerHTML=`✓ ${d.message} — <a href="/api/download/${encodeURIComponent(d.output_filename)}" style="color:#00ff9d;text-decoration:underline;">⬇ Download</a>`;
+                loadFiles();
+            } else {
+                pf.style.width='0%'; pw.className='conv-prog-wrap';
+                st.className='conv-status error'; st.innerHTML='✗ '+d.error;
+            }
+        } catch(e) {
+            clearInterval(iv); pw.className='conv-prog-wrap';
+            st.className='conv-status error'; st.innerHTML='✗ '+e.message;
+        }
+    }
+
+    async function downloadFile(fn) {
+        const r = await fetch(`/api/download/${encodeURIComponent(fn)}`);
+        if (r.ok) {
+            const url=URL.createObjectURL(await r.blob()), a=document.createElement('a');
+            a.href=url; a.download=fn; document.body.appendChild(a); a.click();
+            URL.revokeObjectURL(url); document.body.removeChild(a);
+        } else showMessage('✗ Download fehlgeschlagen','error');
+    }
+
+    async function deleteFile(fn) {
+        const r=await fetch(`/api/delete/${encodeURIComponent(fn)}`,{method:'DELETE'});
+        const d=await r.json();
+        if (r.ok){showMessage('✓ Gelöscht','success');loadFiles();}
+        else showMessage('✗ '+d.error,'error');
+    }
+
+    function updateBulkActions() {
+        const c=document.querySelectorAll('.file-checkbox:checked');
+        document.getElementById('bulkCount').textContent=c.length+' ausgewählt';
+        document.getElementById('bulkActions').classList.toggle('visible',c.length>0);
+    }
+    function deselectAll(){document.querySelectorAll('.file-checkbox').forEach(c=>c.checked=false);updateBulkActions();}
+    async function deleteSelected(){for(let cb of document.querySelectorAll('.file-checkbox:checked'))await deleteFile(cb.dataset.name);updateBulkActions();}
+
+    document.addEventListener('paste', async e => {
+        const files=[...(e.clipboardData?.items||[])].filter(i=>i.kind==='file').map(i=>i.getAsFile());
+        if(!files.length)return;
+        for(let f of files)await uploadSingleFile(f, f.name);
+        loadFiles();
+    });
+
+    window.addEventListener('beforeunload',e=>{if(isUploading){e.preventDefault();e.returnValue='Upload läuft noch!';}});
+
+    function showMessage(msg,type){
+        const el=document.getElementById('uploadMessage');
+        el.innerHTML=`<div class="message ${type}">${msg}</div>`;
+        setTimeout(()=>el.innerHTML='',4000);
+    }
+    function escapeHtml(t){const d=document.createElement('div');d.textContent=t;return d.innerHTML;}
+    function escapeJs(t){return t.replace(/\\/g,'\\\\').replace(/'/g,"\\'")}
+
+    loadFiles();
+    setInterval(loadFiles,5000);
+</script>
+</body>
+</html>
